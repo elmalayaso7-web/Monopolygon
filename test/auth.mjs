@@ -138,6 +138,24 @@ try {
   assert.equal(summary.data.adminEmail, ADMIN);
   ok("El panel suma usuarios, minado y la caja del 20%");
 
+  const broken = createServer({ uri: "mongodb://127.0.0.1:1/monopoly", rateLimit: 1000 });
+  await new Promise((resolve) => broken.listen(0, resolve));
+  try {
+    const brokenBase = `http://127.0.0.1:${broken.address().port}`;
+    const downStatus = await (await fetch(`${brokenBase}/api/auth/status`)).json();
+    assert.equal(downStatus.ok, true);
+    assert.equal(downStatus.backend, "memory");
+    const reg = await fetch(`${brokenBase}/api/auth/register`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: "sin-mongo@example.com", name: "Sin Mongo", password: "clave12345" }),
+    });
+    assert.equal(reg.status, 201);
+    ok("Si MongoDB no responde, el servidor sigue vivo y usa memoria");
+  } finally {
+    broken.close();
+  }
+
   console.log("\n✅ Pruebas de cuentas, minado y administración superadas");
 } finally {
   server.close();

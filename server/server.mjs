@@ -250,15 +250,36 @@ export function createServer({
   let accounts = backend;
   const hits = new Map();
 
+  async function connect() {
+    if (!client) {
+      const next = new MongoClient(uri, { serverSelectionTimeoutMS: 8000 });
+      await next.connect();
+      client = next;
+    }
+    return client;
+  }
+
+  async function dropClient() {
+    const current = client;
+    client = null;
+    if (current) await current.close().catch(() => {});
+  }
+
+  // Un Mongo caído o con la IP fuera de la lista blanca no debe tumbar el proceso:
+  // se degrada a memoria y la web sigue sirviendo.
   async function collection() {
     if (scores) return scores;
     if (!uri) return null;
-    client = new MongoClient(uri, { serverSelectionTimeoutMS: 8000 });
-    await client.connect();
-    const col = client.db(dbName).collection("scores");
-    await col.createIndex({ netWorth: -1 });
-    scores = col;
-    return scores;
+    try {
+      const col = (await connect()).db(dbName).collection("scores");
+      await col.createIndex({ netWorth: -1 });
+      scores = col;
+      return scores;
+    } catch (err) {
+      console.error("MongoDB no disponible:", err.message);
+      await dropClient();
+      return null;
+    }
   }
 
   async function accountStore() {
@@ -267,9 +288,13 @@ export function createServer({
       accounts = memoryBackend();
       return accounts;
     }
-    client = new MongoClient(uri, { serverSelectionTimeoutMS: 8000 });
-    await client.connect();
-    accounts = mongoBackend(client.db(dbName));
+    try {
+      accounts = mongoBackend((await connect()).db(dbName));
+    } catch (err) {
+      console.error("MongoDB no disponible, cuentas en memoria:", err.message);
+      await dropClient();
+      accounts = memoryBackend();
+    }
     return accounts;
   }
 
