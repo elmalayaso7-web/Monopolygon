@@ -8,7 +8,7 @@
     "start": "node server/server.mjs",
     "admin:reset": "node server/reset-admin.mjs",
     "serve:static": "python3 -m http.server 8000",
-    "test": "node test/sim.mjs && node test/server.mjs && node test/mineria.mjs && node test/auth.mjs && node test/contract.mjs",
+    "test": "node test/links.mjs && node test/sim.mjs && node test/server.mjs && node test/mineria.mjs && node test/auth.mjs && node test/contract.mjs",
     "test:sim": "node test/sim.mjs",
     "test:ui": "node test/ui.mjs",
     "test:server": "node test/server.mjs",
